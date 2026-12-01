@@ -29,6 +29,7 @@ game starts from Steam and runs normally. It also stops asking for administrator
 | 2 | Fills in the game's registry settings **only if they are missing**: windowed 1280×960 by default, so your desktop resolution and monitor layout are never changed | restored from backup |
 | 3 | Sets the game to use the high-performance GPU (helps PCs with both integrated and dedicated graphics). Skip with `-SkipGpuPreference` | restored from backup |
 | 4 | Turns `VSYNC=ON` in `data\config\current\video.cfg` for smoother frame pacing. Skip with `-SkipVsync` | restored from backup |
+| 5 | Copies the optional mouse-lock helper (`RacerMouseLock.ps1`) into the game folder (see below) | file removed |
 
 Nothing is downloaded and no game files are replaced or redistributed. Before any change, the original
 settings are backed up to `<game folder>\_compat_backup`.
@@ -65,6 +66,22 @@ The script finds the game through your Steam library folders automatically.
 
 > If the crash ever comes back (for example after uninstalling and reinstalling the game), just run
 > `Apply.cmd` again.
+
+## Optional: keep the mouse inside the window
+
+In windowed mode, a stray click on another monitor takes focus away from the game, even mid-race.
+The game has no setting for this, so the helper `RacerMouseLock.ps1` keeps the mouse pointer inside
+the game window whenever the game is the active window. **Alt+Tab** or the **Windows key** still let
+you switch away, and the mouse is released at once. The helper closes itself when the game exits.
+
+To turn it on, open the game's **Properties → General → Launch Options** in Steam and paste the line
+that `Apply.cmd` prints at the end. It looks like this:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Program Files (x86)\Steam\steamapps\common\Star Wars Episode I Racer\RacerMouseLock.ps1" %command%
+```
+
+To turn it off, clear the Launch Options box.
 
 ## Tested on
 

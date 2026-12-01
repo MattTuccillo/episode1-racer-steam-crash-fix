@@ -13,6 +13,8 @@
      alone unless you pass -Width/-Height/-Fullscreen/-Windowed.
   3. Asks Windows to run the game on the high-performance GPU (helps hybrid iGPU + dGPU PCs).
   4. Turns VSYNC on in the game's video.cfg (smooth frame pacing, stable physics).
+  5. Copies RacerMouseLock.ps1 into the game folder: an optional helper, started from Steam's
+     Launch Options, that keeps the mouse inside the game window while it has focus.
 
   Nothing is downloaded and no game files are replaced. Everything is backed up first to
   "<game folder>\_compat_backup" and can be undone with -Revert.
@@ -86,6 +88,7 @@ $regKey   = 'HKLM\SOFTWARE\lucasarts entertainment company llc\Star Wars: Episod
 $regPs    = 'HKLM:\SOFTWARE\WOW6432Node\lucasarts entertainment company llc\Star Wars: Episode I Racer\v1.0'
 $gpuKey   = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 $steamRunKey = "HKLM\Software\Valve\Steam\Apps\$AppId"   # the game's installscript "HasRunKey"
+$lockDst  = Join-Path $GameDir 'RacerMouseLock.ps1'
 
 function Done { if (-not $NoPause) { Write-Host ''; Read-Host 'Done. Press Enter to close' | Out-Null } }
 function Test-SdbInstalled {
@@ -117,6 +120,11 @@ if ($Revert) {
 
     if (Test-Path (Join-Path $backup 'video.cfg')) { Copy-Item (Join-Path $backup 'video.cfg') $videoCfg -Force }
     Write-Host '[ok] video.cfg restored'
+
+    if (Test-Path $lockDst) {
+        Remove-Item $lockDst -Force
+        Write-Host '[ok] Mouse-lock helper removed. Clear the game''s Steam Launch Options if you set them.'
+    }
 
     Remove-Item $backup -Recurse -Force
     Done; return
@@ -182,6 +190,16 @@ if (-not $SkipVsync -and (Test-Path $videoCfg)) {
         [IO.File]::WriteAllText($videoCfg, ($cfg -replace 'VSYNC=OFF', 'VSYNC=ON '))
     }
     Write-Host '[ok] VSYNC on'
+}
+
+# 5. optional mouse lock helper (keeps the cursor inside the game window while it has focus)
+$lockSrc = Join-Path $PSScriptRoot 'RacerMouseLock.ps1'
+if (Test-Path $lockSrc) {
+    Copy-Item $lockSrc $lockDst -Force
+    Write-Host '[ok] Mouse-lock helper copied to the game folder. To use it, set this as the'
+    Write-Host '     game''s Steam Launch Options (Properties > General > Launch Options):'
+    Write-Host ''
+    Write-Host "     powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$lockDst`" %command%" -ForegroundColor Cyan
 }
 
 Write-Host ''
