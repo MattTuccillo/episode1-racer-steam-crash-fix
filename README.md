@@ -14,14 +14,18 @@ shims it applies (loaded through `AcLayers.dll`) lead to a heap access violation
 Direct3D 9 driver (`nvd3dum.dll`). It happens while the game's DirectDraw-to-D3D9 wrapper is creating
 its device, which is the moment the screens flicker.
 
-With that database uninstalled, the game starts and runs normally. That database also makes the game
-ask for administrator rights on every launch; that stops too.
+Uninstalling that database is not enough on its own. Steam runs `Install.bat` on **every** launch,
+because it never writes the "already ran" marker that the game's install script asks it to check
+(`HKLM\Software\Valve\Steam\Apps\808910`, value `SetUpCompability`). So the database is re-registered
+and the game crashes again. The script removes the database **and** sets that marker. After that, the
+game starts from Steam and runs normally. It also stops asking for administrator rights on every launch.
 
 ## What the script does
 
 | Step | Change | Undo |
 |---|---|---|
 | 1 | Uninstalls the bundled `StarWarsEpisode1Racer.sdb` shim (the crash fix) | `-Revert` re-installs it if it was installed before |
+| 1b | Sets Steam's "setup already ran" marker for the game, so Steam stops re-installing the shim on every launch | marker removed |
 | 2 | Fills in the game's registry settings **only if they are missing**: windowed 1280×960 by default, so your desktop resolution and monitor layout are never changed | restored from backup |
 | 3 | Sets the game to use the high-performance GPU (helps PCs with both integrated and dedicated graphics). Skip with `-SkipGpuPreference` | restored from backup |
 | 4 | Turns `VSYNC=ON` in `data\config\current\video.cfg` for smoother frame pacing. Skip with `-SkipVsync` | restored from backup |
@@ -59,12 +63,13 @@ powershell -ExecutionPolicy Bypass -File .\RacerCompatPatch.ps1 -Revert
 
 The script finds the game through your Steam library folders automatically.
 
-> If Steam reinstalls or verifies the game, it may register the compatibility database again.
-> Just run `Apply.cmd` again.
+> If the crash ever comes back (for example after uninstalling and reinstalling the game), just run
+> `Apply.cmd` again.
 
 ## Tested on
 
 - Windows 11 (build 26300), NVIDIA GeForce RTX 4070 Ti SUPER (driver 32.0.16.2124), AMD Ryzen 9 9950X with integrated graphics, four monitors.
+  Before: crashed about 8 seconds after every launch. After: launched from Steam, ran normally with no crash.
 
 If it works or doesn't work for you, please open an issue with your Windows version, GPU, and driver.
 

@@ -6,7 +6,8 @@
   1. Uninstalls the bundled compatibility shim (StarWarsEpisode1Racer.sdb) that Steam's
      Install.bat registers. On current Windows 10/11 + NVIDIA drivers its shims cause an
      access violation inside the NVIDIA D3D9 driver while the game creates its device:
-     screens flicker, then the game closes.
+     screens flicker, then the game closes. Steam re-runs Install.bat on every launch because
+     it never records that the step ran, so the script also sets that "already ran" marker.
   2. Fills in the game's registry settings if they are missing (windowed by default, so the
      desktop resolution and multi-monitor layout are never changed). Existing values are left
      alone unless you pass -Width/-Height/-Fullscreen/-Windowed.
@@ -84,6 +85,7 @@ $backup   = Join-Path $GameDir '_compat_backup'
 $regKey   = 'HKLM\SOFTWARE\lucasarts entertainment company llc\Star Wars: Episode I Racer\v1.0'
 $regPs    = 'HKLM:\SOFTWARE\WOW6432Node\lucasarts entertainment company llc\Star Wars: Episode I Racer\v1.0'
 $gpuKey   = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+$steamRunKey = "HKLM\Software\Valve\Steam\Apps\$AppId"   # the game's installscript "HasRunKey"
 
 function Done { if (-not $NoPause) { Write-Host ''; Read-Host 'Done. Press Enter to close' | Out-Null } }
 function Test-SdbInstalled {
@@ -99,6 +101,9 @@ if ($Revert) {
     & reg.exe delete $regKey /f /reg:32 2>$null | Out-Null
     & reg.exe import (Join-Path $backup 'racer_registry.reg') /reg:32 2>$null | Out-Null
     Write-Host '[ok] Game registry restored'
+
+    & reg.exe delete $steamRunKey /v SetUpCompability /f /reg:32 2>$null | Out-Null
+    Write-Host '[ok] Steam first-run marker removed'
 
     if ((Get-Content (Join-Path $backup 'sdb_was_installed.txt') -ErrorAction SilentlyContinue) -eq 'True') {
         & sdbinst.exe -q $sdb
@@ -135,6 +140,11 @@ if (Test-SdbInstalled) {
 } else {
     Write-Host '[ok] Bundled compatibility shim is not installed'
 }
+
+# 1b. stop Steam from re-registering it. Steam runs Install.bat (which calls SDBInst) on
+#     every launch until it finds its "already ran" marker, which it never writes for this game.
+& reg.exe add $steamRunKey /v SetUpCompability /t REG_DWORD /d 1 /f /reg:32 | Out-Null
+Write-Host '[ok] Steam told the first-run setup is done (it will stop re-installing the shim)'
 
 # 2. registry settings
 & reg.exe add $regKey /f /reg:32 | Out-Null
@@ -175,5 +185,5 @@ if (-not $SkipVsync -and (Test-Path $videoCfg)) {
 }
 
 Write-Host ''
-Write-Host 'If Steam reinstalls or verifies the game, run this again (Steam may re-register the shim).'
+Write-Host 'If the crash ever comes back (e.g. after reinstalling the game), run this again.'
 Done
