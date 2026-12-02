@@ -8,9 +8,10 @@
      access violation inside the NVIDIA D3D9 driver while the game creates its device:
      screens flicker, then the game closes. Steam re-runs Install.bat on every launch because
      it never records that the step ran, so the script also sets that "already ran" marker.
-  2. Fills in the game's registry settings if they are missing (windowed by default, so the
-     desktop resolution and multi-monitor layout are never changed). Existing values are left
-     alone unless you pass -Width/-Height/-Fullscreen/-Windowed.
+  2. Fills in the game's registry settings if they are missing (1280x960, windowed setting, by
+     default). Existing values are left alone unless you pass -Width/-Height/-Fullscreen/-Windowed.
+     Note: the game itself switches the main monitor to its resolution while it runs, even in
+     its windowed setting, and switches it back when it exits normally.
   3. Asks Windows to run the game on the high-performance GPU (helps hybrid iGPU + dGPU PCs).
   4. Turns VSYNC on in the game's video.cfg (smooth frame pacing, stable physics).
   5. Copies RacerMouseLock.ps1 into the game folder: an optional helper, started from Steam's
@@ -28,7 +29,7 @@
 #>
 param(
     [switch]$Revert,
-    [switch]$Fullscreen,          # exclusive fullscreen: use your native resolution so the desktop doesn't switch
+    [switch]$Fullscreen,          # the game's fullscreen setting
     [switch]$Windowed,
     [int]$Width,
     [int]$Height,
