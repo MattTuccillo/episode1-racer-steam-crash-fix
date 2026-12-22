@@ -10,12 +10,12 @@
      it never records that the step ran, so the script also sets that "already ran" marker.
   2. Fills in the game's registry settings if they are missing (1280x960, windowed setting, by
      default). Existing values are left alone unless you pass -Width/-Height/-Fullscreen/-Windowed.
-     Note: the game itself switches the main monitor to its resolution while it runs, even in
-     its windowed setting, and switches it back when it exits normally.
   3. Asks Windows to run the game on the high-performance GPU (helps hybrid iGPU + dGPU PCs).
   4. Turns VSYNC on in the game's video.cfg (smooth frame pacing, stable physics).
-  5. Copies RacerMouseLock.ps1 into the game folder: an optional helper, started from Steam's
-     Launch Options, that keeps the mouse inside the game window while it has focus.
+  5. Copies two small add-ons (d3d9.dll and dinput.dll, source in window-fix) and their settings
+     file RacerWindow.ini into the game folder. They stop the game from changing the monitor
+     resolution, keep the mouse in the game, fix a second startup crash and set up PlayStation
+     controllers. Skip them with -SkipAddOns; the older RacerMouseLock.ps1 helper is copied instead.
 
   Nothing is downloaded and no game files are replaced. Everything is backed up first to
   "<game folder>\_compat_backup" and can be undone with -Revert.
@@ -35,6 +35,9 @@ param(
     [int]$Height,
     [switch]$SkipGpuPreference,
     [switch]$SkipVsync,
+    [switch]$SkipAddOns,
+    [ValidateSet('', 'fullscreen', 'window')]
+    [string]$WindowMode = '',     # how the add-on shows the game; default fullscreen
     [switch]$NoPause,
     [string]$GameDir
 )
@@ -80,11 +83,12 @@ $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
           [Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) {
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-GameDir', "`"$GameDir`"")
-    foreach ($s in 'Revert','Fullscreen','Windowed','SkipGpuPreference','SkipVsync','NoPause') {
+    foreach ($s in 'Revert','Fullscreen','Windowed','SkipGpuPreference','SkipVsync','SkipAddOns','NoPause') {
         if ((Get-Variable $s -ValueOnly).IsPresent) { $argList += "-$s" }
     }
     if ($Width)  { $argList += '-Width',  $Width }
     if ($Height) { $argList += '-Height', $Height }
+    if ($WindowMode) { $argList += '-WindowMode', $WindowMode }
     $elevated = Start-Process powershell.exe -Verb RunAs -ArgumentList $argList -Wait -PassThru
     exit $elevated.ExitCode
 }
@@ -98,6 +102,8 @@ $regPs    = 'HKLM:\SOFTWARE\WOW6432Node\lucasarts entertainment company llc\Star
 $gpuKey   = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 $steamRunKey = "HKLM\Software\Valve\Steam\Apps\$AppId"   # the game's installscript "HasRunKey"
 $lockDst  = Join-Path $GameDir 'RacerMouseLock.ps1'
+$addOns   = 'd3d9.dll', 'dinput.dll'
+$iniDst   = Join-Path $GameDir 'RacerWindow.ini'
 
 function Done { if (-not $NoPause) { Write-Host ''; Read-Host 'Done. Press Enter to close' | Out-Null } }
 # Runs a console tool and returns its exit code. reg.exe writes even its success message to
@@ -106,6 +112,11 @@ function Invoke-Native([string]$File, [string[]]$Arguments) {
     $ErrorActionPreference = 'Continue'
     & $File @Arguments 2>&1 | Out-Null
     return $LASTEXITCODE
+}
+# True for our own add-ons only, so another mod's d3d9.dll or dinput.dll is never touched.
+function Test-OurAddOn([string]$Path) {
+    $name = -join ('RacerWindow.ini'.ToCharArray() | ForEach-Object { "$_" + [char]0 })   # as stored in the DLLs
+    [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($Path)).Contains($name)
 }
 function Test-SdbInstalled {
     # sdbinst registers each exe a custom database applies to under AppCompatFlags\Custom\<exe>
@@ -151,6 +162,15 @@ if ($Revert) {
         $oldVsync = $Matches[0]
         [IO.File]::WriteAllText($videoCfg, ([IO.File]::ReadAllText($videoCfg) -replace 'VSYNC=(ON |OFF)', $oldVsync))
         Write-Host '[ok] VSYNC setting restored'
+    }
+
+    foreach ($name in $addOns) {
+        $dst = Join-Path $GameDir $name
+        if ((Test-Path $dst) -and (Test-OurAddOn $dst)) { Remove-Item $dst -Force; Write-Host "[ok] Add-on $name removed" }
+    }
+    foreach ($name in 'RacerWindow.ini', 'RacerWindow.log', 'RacerInput.log') {
+        $f = Join-Path $GameDir $name
+        if (Test-Path $f) { Remove-Item $f -Force }
     }
 
     if (Test-Path $lockDst) {
@@ -233,9 +253,33 @@ if (-not $SkipVsync -and (Test-Path $videoCfg)) {
     Write-Host '[ok] VSYNC on'
 }
 
-# 5. optional mouse lock helper (keeps the cursor inside the game window while it has focus)
+# 5. add-ons: no resolution changes, mouse lock, second startup crash, PlayStation layout
 $lockSrc = Join-Path $PSScriptRoot 'RacerMouseLock.ps1'
-if (Test-Path $lockSrc) {
+if (-not $SkipAddOns) {
+    foreach ($name in $addOns) {
+        $src = Join-Path $PSScriptRoot "window-fix\bin\$name"
+        $dst = Join-Path $GameDir $name
+        if (-not (Test-Path $src)) { throw "$src is missing. Extract the whole download, then run this again." }
+        if ((Test-Path $dst) -and -not (Test-OurAddOn $dst)) {
+            Write-Host "[!!] $name from another mod is already in the game folder, so ours was not installed" -ForegroundColor Yellow
+            continue
+        }
+        Copy-Item $src $dst -Force
+        Write-Host "[ok] Add-on $name installed"
+    }
+    if (-not (Test-Path $iniDst)) {
+        $m = if ($WindowMode) { $WindowMode } else { 'fullscreen' }
+        Set-Content $iniDst -Encoding ASCII -Value @(
+            '; Mode: fullscreen (fills the screen without changing its resolution) or window'
+            '; HudAtTop, LockMouse, SkyFix, PlayStationLayout: 1 = on, 0 = off'
+            '; MaxFps: 0 = no limit. Log: 1 writes RacerWindow.log and RacerInput.log for troubleshooting'
+            '[RacerWindow]', "Mode=$m", 'HudAtTop=1', 'LockMouse=1', 'MaxFps=60', 'SkyFix=1', 'PlayStationLayout=1', 'Log=0')
+    } elseif ($WindowMode) {
+        Set-Content $iniDst -Encoding ASCII -Value ((Get-Content $iniDst) -replace '^\s*Mode\s*=.*$', "Mode=$WindowMode")
+    }
+    Write-Host "[ok] Add-on settings are in $iniDst"
+} elseif (Test-Path $lockSrc) {
+    # older helper: keeps the cursor inside the game window while it has focus
     Copy-Item $lockSrc $lockDst -Force
     Write-Host '[ok] Mouse-lock helper copied to the game folder. To use it, set this as the'
     Write-Host '     game''s Steam Launch Options (Properties > General > Launch Options):'

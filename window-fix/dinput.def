@@ -1,0 +1,5 @@
+LIBRARY dinput
+EXPORTS
+  DirectInputCreateA=_My_DirectInputCreateA@16 @1
+  DirectInputCreateEx=_My_DirectInputCreateEx@20 @2
+  DirectInputCreateW=_My_DirectInputCreateW@16 @3
