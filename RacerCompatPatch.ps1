@@ -41,6 +41,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $AppId = '808910'
 
+# Show what went wrong instead of closing the window on an error.
+trap {
+    Write-Host ''
+    Write-Host "STOPPED: $($_.Exception.Message)" -ForegroundColor Red
+    if (-not $NoPause) { Read-Host 'Press Enter to close' | Out-Null }
+    exit 1
+}
+
 function Find-GameDir {
     $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
     if (-not $steam) { return $null }
@@ -77,8 +85,8 @@ if (-not $admin) {
     }
     if ($Width)  { $argList += '-Width',  $Width }
     if ($Height) { $argList += '-Height', $Height }
-    Start-Process powershell.exe -Verb RunAs -ArgumentList $argList -Wait
-    return
+    $elevated = Start-Process powershell.exe -Verb RunAs -ArgumentList $argList -Wait -PassThru
+    exit $elevated.ExitCode
 }
 
 $exe      = Join-Path $GameDir 'SWEP1RCR.EXE'
@@ -92,6 +100,13 @@ $steamRunKey = "HKLM\Software\Valve\Steam\Apps\$AppId"   # the game's installscr
 $lockDst  = Join-Path $GameDir 'RacerMouseLock.ps1'
 
 function Done { if (-not $NoPause) { Write-Host ''; Read-Host 'Done. Press Enter to close' | Out-Null } }
+# Runs a console tool and returns its exit code. reg.exe writes even its success message to
+# stderr, which Windows PowerShell turns into a terminating error under 'Stop'.
+function Invoke-Native([string]$File, [string[]]$Arguments) {
+    $ErrorActionPreference = 'Continue'
+    & $File @Arguments 2>&1 | Out-Null
+    return $LASTEXITCODE
+}
 function Test-SdbInstalled {
     # sdbinst registers each exe a custom database applies to under AppCompatFlags\Custom\<exe>
     Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Custom\SWEP1RCR.EXE'
@@ -99,18 +114,29 @@ function Test-SdbInstalled {
 
 Write-Host "Game folder: $GameDir"
 
+# The game rewrites its settings when it exits, which would undo changes made while it runs.
+if (Get-Process SWEP1RCR -ErrorAction SilentlyContinue) { throw 'The game is running. Exit it, then run this again.' }
+
 if ($Revert) {
     if (-not (Test-Path $backup)) { Write-Host 'No backup found - nothing to revert.'; Done; return }
 
-    & reg.exe delete $regKey /f /reg:32 2>$null | Out-Null
-    & reg.exe import (Join-Path $backup 'racer_registry.reg') /reg:32 2>$null | Out-Null
+    # No saved .reg file means the key did not exist before the patch, so it is only removed.
+    $savedReg = Join-Path $backup 'racer_registry.reg'
+    if (Test-Path $regPs) {
+        if ((Invoke-Native reg.exe @('delete', $regKey, '/f', '/reg:32')) -ne 0) { throw 'Could not remove the current game registry settings.' }
+    }
+    if (Test-Path $savedReg) {
+        if ((Invoke-Native reg.exe @('import', $savedReg, '/reg:32')) -ne 0) { throw "Could not restore the game registry settings from $savedReg" }
+    }
     Write-Host '[ok] Game registry restored'
 
-    & reg.exe delete $steamRunKey /v SetUpCompability /f /reg:32 2>$null | Out-Null
-    Write-Host '[ok] Steam first-run marker removed'
+    $oldMarker = Get-Content (Join-Path $backup 'steam_marker.txt') -ErrorAction SilentlyContinue
+    if ($oldMarker) { Invoke-Native reg.exe @('add', $steamRunKey, '/v', 'SetUpCompability', '/t', 'REG_DWORD', '/d', $oldMarker, '/f', '/reg:32') | Out-Null }
+    else            { Invoke-Native reg.exe @('delete', $steamRunKey, '/v', 'SetUpCompability', '/f', '/reg:32') | Out-Null }
+    Write-Host '[ok] Steam first-run marker restored'
 
     if ((Get-Content (Join-Path $backup 'sdb_was_installed.txt') -ErrorAction SilentlyContinue) -eq 'True') {
-        & sdbinst.exe -q $sdb
+        if ((Invoke-Native sdbinst.exe @('-q', $sdb)) -ne 0) { throw 'Could not re-install the bundled compatibility shim.' }
         Write-Host '[ok] Bundled compatibility shim re-installed (as it was before)'
     }
 
@@ -119,8 +145,13 @@ if ($Revert) {
     else         { Remove-ItemProperty $gpuKey -Name $exe -ErrorAction SilentlyContinue }
     Write-Host '[ok] GPU preference restored'
 
-    if (Test-Path (Join-Path $backup 'video.cfg')) { Copy-Item (Join-Path $backup 'video.cfg') $videoCfg -Force }
-    Write-Host '[ok] video.cfg restored'
+    # Only VSYNC goes back, so video settings changed since then are kept.
+    $savedCfg = Join-Path $backup 'video.cfg'
+    if ((Test-Path $savedCfg) -and (Test-Path $videoCfg) -and ([IO.File]::ReadAllText($savedCfg) -match 'VSYNC=(ON |OFF)')) {
+        $oldVsync = $Matches[0]
+        [IO.File]::WriteAllText($videoCfg, ([IO.File]::ReadAllText($videoCfg) -replace 'VSYNC=(ON |OFF)', $oldVsync))
+        Write-Host '[ok] VSYNC setting restored'
+    }
 
     if (Test-Path $lockDst) {
         Remove-Item $lockDst -Force
@@ -133,18 +164,27 @@ if ($Revert) {
 
 # --- backups (first run only, so re-running never overwrites the originals) ---
 if (-not (Test-Path $backup)) {
-    New-Item -ItemType Directory $backup | Out-Null
-    & reg.exe export $regKey (Join-Path $backup 'racer_registry.reg') /y /reg:32 2>$null | Out-Null
-    if (Test-Path $videoCfg) { Copy-Item $videoCfg (Join-Path $backup 'video.cfg') }
+    # Built under a temporary name, so an interrupted backup is never mistaken for a complete one.
+    $partial = "$backup.partial"
+    if (Test-Path $partial) { Remove-Item $partial -Recurse -Force }
+    New-Item -ItemType Directory $partial | Out-Null
+    if (Test-Path $regPs) {
+        if ((Invoke-Native reg.exe @('export', $regKey, (Join-Path $partial 'racer_registry.reg'), '/y', '/reg:32')) -ne 0) { throw 'Could not back up the game registry settings.' }
+    }
+    if (Test-Path $videoCfg) { Copy-Item $videoCfg (Join-Path $partial 'video.cfg') }
     $cur = (Get-ItemProperty $gpuKey -Name $exe -ErrorAction SilentlyContinue).$exe
-    Set-Content (Join-Path $backup 'gpu_pref.txt') ([string]$cur)
-    Set-Content (Join-Path $backup 'sdb_was_installed.txt') ([string](Test-SdbInstalled))
+    Set-Content (Join-Path $partial 'gpu_pref.txt') ([string]$cur)
+    $marker = (Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Valve\Steam\Apps\$AppId" -ErrorAction SilentlyContinue).SetUpCompability
+    Set-Content (Join-Path $partial 'steam_marker.txt') ([string]$marker)
+    Set-Content (Join-Path $partial 'sdb_was_installed.txt') ([string](Test-SdbInstalled))
+    Rename-Item $partial (Split-Path $backup -Leaf)
     Write-Host "[ok] Backup saved to $backup"
 }
 
 # 1. remove the crashing shim
 if (Test-SdbInstalled) {
-    & sdbinst.exe -q -u $sdb
+    Invoke-Native sdbinst.exe @('-q', '-u', $sdb) | Out-Null
+    if (Test-SdbInstalled) { throw 'Could not remove the bundled compatibility shim.' }
     Write-Host '[ok] Removed the bundled compatibility shim (the startup-crash cause)'
 } else {
     Write-Host '[ok] Bundled compatibility shim is not installed'

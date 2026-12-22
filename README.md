@@ -25,10 +25,10 @@ game starts from Steam and runs normally. It also stops asking for administrator
 | Step | Change | Undo |
 |---|---|---|
 | 1 | Uninstalls the bundled `StarWarsEpisode1Racer.sdb` shim (the crash fix) | `-Revert` re-installs it if it was installed before |
-| 1b | Sets Steam's "setup already ran" marker for the game, so Steam stops re-installing the shim on every launch | marker removed |
+| 1b | Sets Steam's "setup already ran" marker for the game, so Steam stops re-installing the shim on every launch | marker put back as it was |
 | 2 | Fills in the game's registry settings **only if they are missing**: 1280×960 in the game's windowed setting by default (see [the note on screen resolution](#heads-up-the-game-changes-your-main-monitors-resolution-while-it-runs)) | restored from backup |
 | 3 | Sets the game to use the high-performance GPU (helps PCs with both integrated and dedicated graphics). Skip with `-SkipGpuPreference` | restored from backup |
-| 4 | Turns `VSYNC=ON` in `data\config\current\video.cfg` for smoother frame pacing. Skip with `-SkipVsync` | restored from backup |
+| 4 | Turns `VSYNC=ON` in `data\config\current\video.cfg` for smoother frame pacing. Skip with `-SkipVsync` | VSYNC put back; your other video settings are kept |
 | 5 | Copies the optional mouse-lock helper (`RacerMouseLock.ps1`) into the game folder (see below) | file removed |
 
 Nothing is downloaded and no game files are replaced or redistributed. Before any change, the original
