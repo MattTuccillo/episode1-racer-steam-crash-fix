@@ -34,7 +34,8 @@ It does not add content, change the tracks or the racing, unlock anything, or re
 
 **You need:** Windows, the game installed through Steam, and an account that can approve administrator prompts.
 
-1. On this page, click the green **Code** button, then **Download ZIP**.
+1. Open the [latest release](../../releases/latest) and, under **Assets**, download the ZIP whose name starts with
+   `episode1-racer-fan-fix`.
 2. Right-click the downloaded ZIP and choose **Extract All**. Do not run anything from inside the ZIP.
 3. Exit the game if it is running.
 4. In the extracted folder, double-click **`Apply.cmd`**.
@@ -50,7 +51,7 @@ You can delete the downloaded folder afterward, but you need it (or a new downlo
 
 ## Update
 
-Download the ZIP again, extract it, exit the game and run the new `Apply.cmd`. Your `RacerWindow.ini` settings
+Download the ZIP from the [latest release](../../releases/latest), extract it, exit the game and run the new `Apply.cmd`. Your `RacerWindow.ini` settings
 and the original backup are kept.
 
 If you used the first version of this fix and pasted a line into the game's Steam **Launch Options** for the
@@ -167,7 +168,7 @@ If the add-ons are already installed, run `Revert.cmd` before using `-SkipAddOns
 
 ### Reporting a problem
 
-Open an [issue](../../issues) with your Windows version, graphics card and driver, controller, and what happened.
+Open an [issue](../../issues) with the version of this fix you downloaded, your Windows version, graphics card and driver, controller, and what happened.
 If you can, set `Log=1`, play until it happens again, and attach `RacerWindow.log` and `RacerInput.log` from the
 game folder. They are plain text, so you can look through them before posting.
 
