@@ -1,154 +1,276 @@
-# Episode I Racer (Steam) – crash, window and controller fix
+# Episode I Racer (Steam) – unofficial crash, window and controller fix
 
-A small, reversible patch for the **Steam** release of *Star Wars Episode I Racer* (app 808910) on
-modern Windows. It:
+> **This is a free, unofficial, fan-made fix.** It is not an official patch or update, and it is not made,
+> approved or supported by Disney, Lucasfilm, LucasArts, Aspyr, Valve or anyone else involved with the game.
+> It contains no game files, and you need your own copy of the game. See [Legal](#legal).
 
-- fixes two crashes at startup
-- fills the screen, or runs in a window, **without changing your monitor's resolution** or moving your other windows
-- keeps the mouse inside the game until you Alt+Tab away
-- gives PlayStation controllers a full racing layout, and stops inputs sticking when a controller disconnects
-- caps the game at a steady 60 fps, moves the race display to the top of the screen, and stops the sky flashing turquoise
+I wanted to play *Star Wars Episode I Racer* on a modern PC and it kept crashing, so this is the fix that got
+it working, shared in case it helps someone else. It is for the **Steam** version (app 808910) on Windows,
+and everything it does can be undone.
 
-## Quick start
+**Contents:** [What it fixes](#what-it-fixes) · [Install](#install) · [Update](#update) · [Undo](#undo) ·
+[Controls](#controls) · [Settings](#settings) · [Troubleshooting](#troubleshooting) ·
+[How it works](#how-it-works) · [Safety and privacy](#safety-and-privacy) · [Tested on](#tested-on) · [Legal](#legal)
 
-1. Click the green **Code** button → **Download ZIP**, and extract the whole ZIP.
-2. Exit the game if it is running.
-3. Double-click **`Apply.cmd`** and accept the administrator prompt. It is needed to change the game's
-   settings for all users and to remove a compatibility database.
-4. Connect your controller **before** starting the game, then launch it from Steam as usual.
+## What it fixes
 
-To undo everything, exit the game and double-click **`Revert.cmd`**. Your saved games are not touched either way.
+| Problem | With the fix |
+|---|---|
+| The monitors flicker, then the game closes a few seconds after launch | Starts normally. Two separate causes are fixed, see [How it works](#how-it-works) |
+| The game changes the monitor's resolution, and other monitors and windows get shuffled around | Fills the screen, or runs in a window, at your normal desktop resolution |
+| The mouse slips onto another monitor, and a click there takes you out of the race | The mouse stays in the game until you press Alt+Tab or the Windows key |
+| The sky sometimes flashes flat turquoise. Reported on one icy winter track | The bare background color is replaced with the track's own haze color |
+| PlayStation controller buttons are mixed up or missing | A full racing layout, see [Controls](#playstation-controller) |
+| The pod keeps leaning to one side after a controller disconnects | A missing controller counts as "nothing pressed", and works again when it is reconnected |
+| A controller's confirm button is ignored after moving up or left in a menu | One press is enough (PlayStation layout) |
+| Uneven speed | A steady limit of 60 frames per second |
 
-If you used an earlier version of this patch, run the new `Apply.cmd` over it, and clear the game's Steam
-**Launch Options** if you had set them for the mouse-lock helper. It is no longer needed.
+It also moves the race display (position, lap and times) to the top edge of the screen. That is a matter of
+taste, and one setting turns it off.
 
-**The symptom:** you launch the game, every monitor flickers or goes "wonky" for a moment, and then the
-game closes. Windows Event Viewer shows `SWEP1RCR.EXE` failing in `ntdll.dll` with exception `0xc0000005`.
+It does not add content, change the tracks or the racing, unlock anything, or remove any copy protection.
 
-## The causes
+## Install
 
-### 1. The bundled compatibility database
+**You need:** Windows, the game installed through Steam, and an account that can approve administrator prompts.
 
-The game folder ships a Windows compatibility database, `StarWarsEpisode1Racer.sdb`. Steam's
-first-run `Install.bat` registers it with `sdbinst`. On Windows 11 with a current NVIDIA driver, the
-shims it applies (loaded through `AcLayers.dll`) lead to a heap access violation inside NVIDIA's 32-bit
-Direct3D 9 driver (`nvd3dum.dll`). It happens while the game's DirectDraw-to-D3D9 wrapper is creating
-its device, which is the moment the screens flicker.
+1. On this page, click the green **Code** button, then **Download ZIP**.
+2. Right-click the downloaded ZIP and choose **Extract All**. Do not run anything from inside the ZIP.
+3. Exit the game if it is running.
+4. In the extracted folder, double-click **`Apply.cmd`**.
+5. Accept the administrator prompt. It is needed to change the game's settings, which Windows stores for all
+   users, and to remove a compatibility database.
+6. Read the result. Each step prints `[ok]`. Press Enter to close the window.
+7. If you use a controller, connect it now, **before** starting the game.
+8. Start the game from Steam as usual.
 
-Uninstalling that database is not enough on its own. Steam runs `Install.bat` on **every** launch,
-because it never writes the "already ran" marker that the game's install script asks it to check
-(`HKLM\Software\Valve\Steam\Apps\808910`, value `SetUpCompability`). So the database is re-registered
-and the game crashes again. The script removes the database **and** sets that marker. After that, the
-game starts from Steam and runs normally. It also stops asking for administrator rights on every launch.
+The game's folder is found through your Steam libraries. If it is not found, see [Troubleshooting](#troubleshooting).
 
-### 2. Devices that are not controllers
+You can delete the downloaded folder afterward, but you need it (or a new download) to undo the fix.
 
-While looking for controllers, Windows' old `dinput.dll` can overrun its own memory on some USB devices
-that are not input devices at all, such as a motherboard's RGB lighting controller. The game then crashes
-at startup, sometimes only on some launches. The `dinput.dll` add-on hides those devices from the game.
+## Update
 
-## What the script does
+Download the ZIP again, extract it, exit the game and run the new `Apply.cmd`. Your `RacerWindow.ini` settings
+and the original backup are kept.
 
-| Step | Change | Undo |
+If you used the first version of this fix and pasted a line into the game's Steam **Launch Options** for the
+mouse lock, clear that box. It is no longer needed.
+
+## Undo
+
+Exit the game and double-click **`Revert.cmd`**. It restores the settings that were backed up and removes the
+files this fix added, including its settings file. Saved games are not touched.
+
+If the game crashed before the fix, it will probably crash again after undoing it. Undo the fix **before**
+uninstalling the game, so nothing is left behind.
+
+## Controls
+
+### PlayStation controller
+
+This layout is for a PS4 controller (DualShock 4), used directly, with the game's **default** controls.
+
+| Button | In a race | In menus |
 |---|---|---|
-| 1 | Uninstalls the bundled `StarWarsEpisode1Racer.sdb` shim (the crash fix) | `-Revert` re-installs it if it was installed before |
-| 1b | Sets Steam's "setup already ran" marker for the game, so Steam stops re-installing the shim on every launch | marker put back as it was |
-| 2 | Fills in the game's registry settings **only if they are missing**: 1280×960 in the game's windowed setting by default | restored from backup |
-| 3 | Sets the game to use the high-performance GPU (helps PCs with both integrated and dedicated graphics). Skip with `-SkipGpuPreference` | restored from backup |
-| 4 | Turns `VSYNC=ON` in `data\config\current\video.cfg` for smoother frame pacing. Skip with `-SkipVsync` | VSYNC put back; your other video settings are kept |
-| 5 | Copies two add-ons, `d3d9.dll` and `dinput.dll`, and their settings file `RacerWindow.ini` into the game folder. Skip with `-SkipAddOns`. If another mod already has a file with one of those names there, it is left alone and ours is not installed | files removed |
+| **R2** | Accelerate | |
+| **L2** | Brake | |
+| **Left stick** or **D-pad** | Steer, and tip the nose down (up/forward) or up (down/back) | Move |
+| **X** | Tap: thrust and boost. **Hold: charge the boost. Let go: use it** | Confirm |
+| **Square** | Slide | |
+| **Circle** | Repair | |
+| **Triangle** | Brake | Back |
+| **L1** / **R1**, or **right stick** left/right | Tilt the pod onto its side | |
+| **L3** (press the left stick) | Special | |
+| **R3** (press the right stick) | Look back | |
+| **Share** | Change camera | |
+| **Options** | Pause | |
 
-Nothing is downloaded and no game files are replaced or redistributed. Before any change, the original
-settings are backed up to `<game folder>\_compat_backup`.
+**How to boost:** get up to high speed with R2, hold **X** until the boost meter is full, then let go. In this
+game the meter fills while the pod's nose is held down at high speed. Holding X does that for you, so your left
+thumb only has to steer. Pushing the left stick forward still works too.
 
-## Options
+**Good to know**
 
-From PowerShell, with options:
+- Other controllers are not remapped, and the game treats them as it always did.
+- PS5 and other Sony controllers get the same layout, but have not been tested.
+- If you changed the joystick controls inside the game, the table above may not match. Reset them to the defaults.
+- To turn the layout off, set `PlayStationLayout=0` in the [settings](#settings).
+
+### Keyboard
+
+These are the game's own defaults. The fix does not change them.
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| **W** or **Enter** | Accelerate | **R** | Repair |
+| **S** | Brake | **E** or **Right Ctrl** | Special |
+| **Left / Right arrow** | Steer | **Q** or **Tab** | Look back |
+| **Up / Down arrow** | Nose down / up | **~** or **Left Ctrl** | Change camera |
+| **A / D** | Tilt left / right | **Esc** | Pause |
+| **Left Shift** | Boost | **Space** | Slide |
+
+To charge the boost, hold **Up** at high speed until the meter is full, then press **Left Shift**.
+
+## Settings
+
+Open `RacerWindow.ini` in the game folder with Notepad. (In Steam: right-click the game → **Manage** → **Browse
+local files**.) Changes take effect the next time the game starts.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Mode` | `fullscreen` | `fullscreen` fills the main screen without changing its resolution. `window` uses a normal window with a border |
+| `HudAtTop` | `1` | `1` moves the race display to the top edge. `0` leaves it where the game puts it |
+| `LockMouse` | `1` | `1` keeps the mouse in the game while you are playing. `0` lets it leave |
+| `MaxFps` | `60` | Frame limit. `0` turns it off. Only 60 has been tested |
+| `SkyFix` | `1` | `1` replaces the turquoise background. `0` leaves it |
+| `PlayStationLayout` | `1` | `1` uses the layout above for Sony controllers. `0` leaves them as Windows reports them |
+| `Log` | `0` | `1` writes `RacerWindow.log` and `RacerInput.log` for [reporting a problem](#reporting-a-problem) |
+
+### Options for the script
+
+Most people only need `Apply.cmd`. In a PowerShell window opened in the extracted folder, you can also use:
 
 ```powershell
-# default: everything, filling the screen
-powershell -ExecutionPolicy Bypass -File .\RacerCompatPatch.ps1
-
-# play in a window instead
+# play in a window
 powershell -ExecutionPolicy Bypass -File .\RacerCompatPatch.ps1 -WindowMode window
 
-# only the settings fixes, without the add-ons
+# only fix the settings, without the two add-ons
 powershell -ExecutionPolicy Bypass -File .\RacerCompatPatch.ps1 -SkipAddOns
 
-# game installed somewhere the script can't find
+# say where the game is
 powershell -ExecutionPolicy Bypass -File .\RacerCompatPatch.ps1 -GameDir "D:\Games\Star Wars Episode I Racer"
 
 # undo
 powershell -ExecutionPolicy Bypass -File .\RacerCompatPatch.ps1 -Revert
 ```
 
-The script finds the game through your Steam library folders automatically.
+If the add-ons are already installed, run `Revert.cmd` before using `-SkipAddOns`; it does not remove them.
 
-> If the crash ever comes back (for example after uninstalling and reinstalling the game), just run
-> `Apply.cmd` again.
+`-SkipVsync` and `-SkipGpuPreference` leave out those two steps. `-Width`, `-Height`, `-Fullscreen` and
+`-Windowed` change the game's own display settings; only the default, 1280×960, has been tested with the add-ons.
 
-### Settings file
+## Troubleshooting
 
-After applying, you can edit `RacerWindow.ini` in the game folder with Notepad. Changes take effect the next
-time the game starts, and running `Apply.cmd` again keeps them.
-
-| Setting | Meaning |
+| What you see | What to try |
 |---|---|
-| `Mode` | `fullscreen` fills the main screen without changing its resolution; `window` uses a normal window |
-| `HudAtTop` | `1` moves the race display to the top edge; `0` leaves it where the game puts it |
-| `LockMouse` | `1` keeps the mouse in the game while it is the active window. Alt+Tab or the Windows key releases it |
-| `MaxFps` | frame limit; `0` turns it off |
-| `SkyFix` | `1` replaces the turquoise background with the track's haze color |
-| `PlayStationLayout` | `1` uses the layout below for PlayStation controllers; `0` leaves them as Windows reports them |
-| `Log` | `1` writes `RacerWindow.log` and `RacerInput.log`, useful when reporting a problem |
+| "Could not find the game" | Use `-GameDir` with the folder that contains `SWEP1RCR.EXE`, as shown above |
+| "The game is running" | Exit the game. If it is stuck, end `SWEP1RCR.EXE` in Task Manager, then try again |
+| "…is missing. Extract the whole download" | Extract the full ZIP first, and check whether antivirus software removed a file |
+| Windows or antivirus software warns about the files | The add-ons are not digitally signed, so this can happen. If you are not comfortable with them, do not override the warning. You can read and build the [source](window-fix) yourself, or use `-SkipAddOns` |
+| "…from another mod is already in the game folder" | Another mod uses the same file name. It is left alone, and the matching part of this fix is not installed |
+| It crashes again after a reinstall or a Steam file check | Run `Apply.cmd` again |
+| The controller does nothing | Connect it before starting the game, then restart the game |
+| A PlayStation controller works, but the buttons do not match the table | Steam or another program may be presenting it to the game as an Xbox controller. In Steam, open the game's **Properties → Controller** and turn Steam Input off, and close tools such as DS4Windows |
+| A menu option is not highlighted and X does nothing | The game highlights whatever the mouse pointer is on. Press any direction to select an option again |
+| The mouse will not leave the game | That is the mouse lock. Press Alt+Tab, or set `LockMouse=0` |
+| The main monitor is stuck at a low resolution | This can happen if the game is force-closed without the add-ons. Set it back in Windows **Settings → System → Display** |
 
-## PlayStation controller layout
+### Reporting a problem
 
-Made for the game's default controls. Other controllers are not changed.
+Open an [issue](../../issues) with your Windows version, graphics card and driver, controller, and what happened.
+If you can, set `Log=1`, play until it happens again, and attach `RacerWindow.log` and `RacerInput.log` from the
+game folder. They are plain text, so you can look through them before posting.
 
-| Button | In a race | In menus |
+Please **do not** post game files, or ask for or link to copies of the game.
+
+## How it works
+
+### The two crashes
+
+**1. An old compatibility database.** The game folder includes `StarWarsEpisode1Racer.sdb`, a set of Windows
+compatibility settings that Steam's first-run step registers. On Windows 11 with a current NVIDIA driver, those
+settings (loaded through `AcLayers.dll`) lead to a memory error inside the 32-bit Direct3D 9 driver just as the
+game sets up its display. Event Viewer shows `SWEP1RCR.EXE` failing in `ntdll.dll` with `0xc0000005`.
+
+Removing the database once is not enough. Steam looks for an "already ran" marker that is never written for this
+game, so it registers the database again at every launch. The script removes the database **and** sets the
+marker. This also stops the administrator prompt at every launch.
+
+**2. Devices that are not controllers.** While looking for controllers, Windows' old `dinput.dll` can overrun its
+own memory on some USB devices that are not input devices at all, such as a motherboard's lighting controller.
+The game then crashes at startup, sometimes only now and then. The `dinput.dll` add-on hides those devices from
+the game.
+
+### What the script changes
+
+| Step | Change | When undone |
 |---|---|---|
-| R2 / L2 | throttle / brake | |
-| Left stick or D-pad | steer and pitch | move |
-| X | tap: thrust and boost. **Hold to charge the boost, let go to use it** | confirm |
-| Square | slide | |
-| Circle | repair | |
-| Triangle | brake | back |
-| L1 / R1, or right stick | tilt the pod | |
-| L3 | special | |
-| R3 | look back | |
-| Share | change camera | |
-| Options | pause | |
+| 1 | Unregisters the bundled compatibility database. The file itself stays where it is | registered again, if it was before |
+| 2 | Sets Steam's "already ran" marker for the game | put back as it was |
+| 3 | Fills in the game's Windows registry settings, **only if they are missing** (1280×960, windowed) | restored from the backup |
+| 4 | Asks Windows to run the game on the high-performance graphics card | restored |
+| 5 | Sets `VSYNC=ON` in the game's `video.cfg` settings file | VSYNC put back; other video settings are kept |
+| 6 | Adds `d3d9.dll`, `dinput.dll` and `RacerWindow.ini` to the game folder | removed |
 
-The boost meter fills at high speed while the pod's nose is down. Holding X lowers the nose for you;
-pushing the left stick forward still works too.
+The original settings are saved first, in `_compat_backup` inside the game folder.
 
-The game's menus ignore the first confirm press after the selection moves up or left. With this layout on,
-the add-on sends that one press again if the menu did not react, so a single press of X is enough.
+### The two add-ons
 
-## Known limits
+Both are small files written for this project. The game loads them from its own folder, and they pass its requests
+on to the normal Windows files of the same name. The game's program file is not changed on disk. While the game
+runs, the add-ons change how some of its requests to Windows are handled, in memory only.
 
-- Connect the controller before starting the game. One that is unplugged mid-game can be plugged back in.
-- The add-ons are not digitally signed, so Windows or antivirus software may warn about them. The full source
-  is in [`window-fix`](window-fix), and `window-fix\build.cmd <output folder>` builds them with Visual Studio's C++ x86 tools.
-- With `-SkipAddOns`, the game switches your main monitor to its own resolution while it runs, and your other
-  windows may move. Quit from the game's menu so it switches back. The older `RacerMouseLock.ps1` helper is
-  installed in that case, and `Apply.cmd` prints the Steam Launch Options line that starts it.
+- **`d3d9.dll`** (display): window and screen handling, mouse lock and pointer position, frame limit, sky color, race display position.
+- **`dinput.dll`** (input): hides the devices that cause the crash, PlayStation layout, lost controllers, Alt+Tab.
+
+The source is in [`window-fix`](window-fix). To build it yourself, install Visual Studio with the C++ x86 tools,
+then run this from the extracted folder with an existing output folder:
+
+```
+window-fix\build.cmd C:\path\to\output
+```
+
+### Files here
+
+| File | Purpose |
+|---|---|
+| `Apply.cmd`, `Revert.cmd` | Install and undo |
+| `RacerCompatPatch.ps1` | The script both of them run |
+| `window-fix\` | Source code of the add-ons, with the built files in `bin` |
+| `RacerMouseLock.ps1` | Older mouse-lock helper, only installed with `-SkipAddOns` |
+
+Without the add-ons (`-SkipAddOns`), the game changes your main monitor's resolution while it runs, as it
+normally does. Quit from its menu so that it changes back.
+
+## Safety and privacy
+
+- Nothing is downloaded, and nothing is sent anywhere. The script and the add-ons do not use the network.
+- Administrator rights are used only by the script, for the changes listed above. The game does not run as administrator because of this fix.
+- Logging is off unless you turn it on, and the logs stay in your game folder.
+- Saved games are not changed. As with any mod, keeping a copy of your `data\player` folder is still a good idea.
+- Online play has not been tested.
 
 ## Tested on
 
-- Windows 11 (build 26300), NVIDIA GeForce RTX 4070 Ti SUPER (driver 32.0.16.2124), AMD Ryzen 9 9950X with integrated graphics, four monitors.
-  Before: crashed about 8 seconds after every launch. After: launched from Steam, ran normally with no crash, at a steady 60 fps and with no monitor changes.
-- PlayStation 4 controller over the game's default controls.
+One PC, so your results may differ:
 
-If it works or doesn't work for you, please open an issue with your Windows version, GPU, and driver.
+- Windows 11 (build 26300), NVIDIA GeForce RTX 4070 Ti SUPER (driver 32.0.16.2124), AMD Ryzen 9 9950X, four monitors, main screen 3840×2160
+- PS4 controller (DualShock 4) and keyboard
 
-## Disclaimer
+Before the fix, the game crashed about 8 seconds after every launch. With it, the game starts from Steam and has
+run through full races without crashing, including Alt+Tab and unplugging the controller during a race.
+AMD and Intel graphics cards and Windows 10 have not been tested.
 
-This is an unofficial fan-made fix. It is not affiliated with, endorsed by, or supported by Lucasfilm,
-LucasArts, Disney, Aspyr, or Valve. *Star Wars* and *Episode I Racer* are trademarks of their
-respective owners and are used here only to identify the game this script is for.
+## Legal
 
-This repository contains no game code, assets, or files. You need your own copy of the game from Steam.
-The patch changes Windows settings and one text config file, and adds its own files to your
-installation. It can be undone. Use at your own risk; see [LICENSE](LICENSE).
+**Unofficial.** This is a personal, non-commercial fan project, made to play a game I own. It is not an official
+patch, update or product. It is not affiliated with, authorized, sponsored, endorsed or supported by The Walt
+Disney Company, Lucasfilm, LucasArts, Aspyr, Valve, Sony, Microsoft, NVIDIA or any other company named here.
+Please do not contact them for help with it.
+
+**Trademarks.** *Star Wars*, *Episode I Racer*, Steam, PlayStation, DualShock, Windows, NVIDIA and all other names
+belong to their respective owners. They are used only to say which game, software and hardware this fix is for.
+
+**No game content.** This repository contains no code, artwork, sound, music or other files from the game. It does
+not provide the game or help anyone get it without paying, and it does not remove or bypass copy protection.
+You need your own legally obtained copy.
+
+**Your agreements still apply.** The game and Steam come with their own license terms, and nothing here changes
+them or gives you any rights to the game. Those terms may restrict modifying the game or how it is used. Read them,
+and decide for yourself whether to use this fix.
+
+**No warranty.** It is provided as is, and you use it at your own risk. See [LICENSE](LICENSE), which covers only
+the original code and text in this repository, not the game or anything belonging to others.
+
+**Rights holders.** If you own rights in the game and have a concern about this project, please open an
+[issue](../../issues) and it will be looked at promptly.

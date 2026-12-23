@@ -1,3 +1,4 @@
+// Unofficial fan-made fix. Not affiliated with or endorsed by the game's owners. See README.md and LICENSE.
 // Small d3d9.dll add-on for Episode I Racer (Steam). The game's DirectDraw layer loads "d3d9.dll" by
 // name, so this file in the game folder is used first. It passes everything on to Windows' own d3d9.dll.
 #include <windows.h>

@@ -4,6 +4,8 @@
   another monitor can't pull focus away mid-race. Alt+Tab / the Windows key release it.
 
 .DESCRIPTION
+  Unofficial fan-made fix. Not affiliated with or endorsed by the game's owners. See README.md and LICENSE.
+
   Use it as a Steam launch option (game > Properties > Launch Options):
      powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "<path>\RacerMouseLock.ps1" %command%
   Steam then starts the game through this script. With no arguments it waits for an

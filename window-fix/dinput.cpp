@@ -1,3 +1,4 @@
+// Unofficial fan-made fix. Not affiliated with or endorsed by the game's owners. See README.md and LICENSE.
 // Small dinput.dll add-on for Episode I Racer (Steam). Windows' dinput.dll overruns its memory on some
 // non-controller HID devices (e.g. motherboard RGB controllers) that it takes for joysticks. This passes
 // everything on to Windows' own dinput.dll, but hides HID devices that are not actual input devices,

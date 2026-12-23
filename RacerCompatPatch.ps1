@@ -3,6 +3,8 @@
   Startup-crash / compatibility fix for the Steam release of Star Wars Episode I Racer (app 808910).
 
 .DESCRIPTION
+  Unofficial fan-made fix. Not affiliated with or endorsed by the game's owners. See README.md and LICENSE.
+
   1. Uninstalls the bundled compatibility shim (StarWarsEpisode1Racer.sdb) that Steam's
      Install.bat registers. On current Windows 10/11 + NVIDIA drivers its shims cause an
      access violation inside the NVIDIA D3D9 driver while the game creates its device:
@@ -123,6 +125,7 @@ function Test-SdbInstalled {
     Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Custom\SWEP1RCR.EXE'
 }
 
+Write-Host 'Unofficial fan-made fix for Star Wars Episode I Racer (Steam). Not an official patch.'
 Write-Host "Game folder: $GameDir"
 
 # The game rewrites its settings when it exits, which would undo changes made while it runs.
