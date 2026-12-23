@@ -117,6 +117,25 @@ static void HoldToCharge(Charge& c, const Pad& p, DIJOYSTATE* s, bool cross, boo
     LONG nose = Scale(0.02, p.r[Y]); if (s->lY > nose) s->lY = nose;
     s->rgbButtons[2] = fire ? 0x80 : 0;
 }
+// The menus ignore the first confirm after the selection has moved up or left. So that press is sent a second time,
+// unless the menu reacted to the first: then the game has placed the pointer anew and `moves` has changed.
+struct Again { bool armed, held, prev; int moves, phase; DWORD since; };
+static void RepeatConfirm(Again& a, const Pad& p, DIJOYSTATE* s, bool race, int moves, DWORD now) {
+    bool cross = (s->rgbButtons[0] & 0x80) != 0, prev = Part(s->lY, p.r[Y]) < 0.4 || Part(s->lX, p.r[X]) < 0.4;
+    if (race || moves < 0) { a = {}; a.held = cross; a.moves = moves; return; }
+    if (moves != a.moves) { a.moves = moves; a.phase = 0; a.armed = prev || a.prev; }
+    a.prev = prev;
+    if (cross && !a.held && a.armed) { a.armed = false; a.phase = 1; a.since = now; }
+    a.held = cross;
+    if (!a.phase) return;
+    DWORD t = now - a.since;
+    if (t >= 170) { a.phase = 0; return; }
+    s->rgbButtons[0] = t >= 50 && t < 100 ? 0 : 0x80;
+}
+static int MenuMoves() {
+    typedef int(__cdecl* F)(); static F f; if (!f) { HMODULE m = GetModuleHandleW(L"d3d9.dll"); if (m) f = (F)GetProcAddress(m, "RacerMenuMoves"); }
+    return f ? f() : -1;
+}
 static bool InRace() {                               // our d3d9.dll knows whether the race HUD is on screen
     typedef int(__cdecl* F)(); static F f; if (!f) { HMODULE m = GetModuleHandleW(L"d3d9.dll"); if (m) f = (F)GetProcAddress(m, "RacerHudOn"); }
     return !f || f();
@@ -178,6 +197,7 @@ static HRESULT WINAPI MyState(void* o, DWORD n, void* b) {
             static Charge charge; bool race = InRace(), cross = (s->rgbButtons[1] & 0x80) != 0;
             PressKeys(FromPlayStation(d->pad, s, min(1.0, 0.35 + (now - since) / 90.0), race));
             HoldToCharge(charge, d->pad, s, cross, race, now);
+            static Again again; RepeatConfirm(again, d->pad, s, race, MenuMoves(), now);
             static BYTE last[32]; for (int i = 0; i < 6; i++) if ((s->rgbButtons[i] ^ last[i]) & 0x80) Log("button %d %s", i + 1, s->rgbButtons[i] & 0x80 ? "down" : "up"); memcpy(last, s->rgbButtons, 32);
             if (change) Log("d-pad %d, sent as X=%ld Y=%ld", (int)v, s->lX, s->lY);
         }

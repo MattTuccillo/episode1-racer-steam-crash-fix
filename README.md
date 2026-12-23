@@ -123,9 +123,11 @@ Made for the game's default controls. Other controllers are not changed.
 The boost meter fills at high speed while the pod's nose is down. Holding X lowers the nose for you;
 pushing the left stick forward still works too.
 
+The game's menus ignore the first confirm press after the selection moves up or left. With this layout on,
+the add-on sends that one press again if the menu did not react, so a single press of X is enough.
+
 ## Known limits
 
-- In the main menu, the first X press right after moving **up** is sometimes ignored. Press X again.
 - Connect the controller before starting the game. One that is unplugged mid-game can be plugged back in.
 - The add-ons are not digitally signed, so Windows or antivirus software may warn about them. The full source
   is in [`window-fix`](window-fix), and `window-fix\build.cmd <output folder>` builds them with Visual Studio's C++ x86 tools.

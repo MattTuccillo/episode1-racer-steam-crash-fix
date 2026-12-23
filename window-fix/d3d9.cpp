@@ -131,10 +131,12 @@ static bool Scaled(RECT& c, POINT& o) { o = { 0, 0 }; return g_wnd && g_w && Get
 static BOOL WINAPI MyGetCursorPos(POINT* p) {
     BOOL r = GetCursorPos(p); RECT c; POINT o; if (r && Scaled(c, o)) { p->x = MulDiv(p->x - o.x, 640, c.right); p->y = MulDiv(p->y - o.y, 480, c.bottom); } return r;
 }
+static volatile LONG g_moves;                        // how often the game has placed the pointer: its menus do so on every move
 static BOOL WINAPI MySetCursorPos(int x, int y) {
+    InterlockedIncrement(&g_moves);
     RECT c; POINT o; if (Scaled(c, o)) {
         bool grid = x >= 0 && y >= 0 && x <= 640 && y <= 480; int a = o.x + MulDiv(x, c.right, grid ? 640 : g_w), b = o.y + MulDiv(y, c.bottom, grid ? 480 : g_h);
-        static int n; if (n++ < 60) Log("pointer to %d,%d, placed at %d,%d", x, y, a, b); x = a; y = b; }
+        static int n; if (n++ < 2000) Log("pointer to %d,%d, placed at %d,%d", x, y, a, b); x = a; y = b; }
     return SetCursorPos(x, y);
 }
 static BOOL WINAPI MyClientToScreen(HWND h, POINT* p) { return h == g_wnd && g_w && !IsIconic(h) ? TRUE : ClientToScreen(h, p); }
@@ -298,6 +300,7 @@ static HRESULT WINAPI MyCreateDevice(IDirect3D9* o, UINT a, D3DDEVTYPE t, HWND h
         if (g_capMax || g_hud) HOOK(*out, 84, DIPUP); }
     return hr;
 }
+extern "C" int __cdecl RacerMenuMoves() { return g_moves; }
 extern "C" int __cdecl RacerHudOn() { return g_bar; }
 extern "C" IDirect3D9* WINAPI My_Direct3DCreate9(UINT v) {
     Init(); auto f = (IDirect3D9*(WINAPI*)(UINT))GetProcAddress(g_real, "Direct3DCreate9");
